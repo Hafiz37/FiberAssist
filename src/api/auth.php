@@ -2,10 +2,12 @@
 /**
  * API Otentikasi User (Login, Logout, Check Session)
  */
-session_start();
-header('Content-Type: application/json');
 
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../includes/security.php';
+
+initSecureSession();
+setSecurityHeaders();
 
 // Pastikan tabel users ter-setup secara otomatis
 try {
@@ -35,23 +37,22 @@ $action = $_GET['action'] ?? '';
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     if ($action === 'check') {
         if (isset($_SESSION['user_id'])) {
-            echo json_encode([
-                'status' => 'SUCCESS',
+            sendSuccessResponse([
                 'authenticated' => true,
                 'user' => [
                     'id_user' => $_SESSION['user_id'],
                     'username' => $_SESSION['username'],
                     'nama_lengkap' => $_SESSION['nama_lengkap'],
                     'role' => $_SESSION['role']
-                ]
+                ],
+                'csrf_token' => generateCSRFToken()
             ]);
         } else {
-            echo json_encode([
-                'status' => 'SUCCESS',
-                'authenticated' => false
+            sendSuccessResponse([
+                'authenticated' => false,
+                'csrf_token' => generateCSRFToken()
             ]);
         }
-        exit();
     }
 }
 
@@ -63,54 +64,49 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $password = trim($inputData['password'] ?? '');
 
         if (empty($username) || empty($password)) {
-            echo json_encode([
-                'status' => 'ERROR',
-                'message' => 'Username dan password wajib diisi.'
-            ]);
-            exit();
+            sendErrorResponse('Username dan password wajib diisi.', 400);
         }
+
+        // Rate limiting for login attempts
+        checkRateLimit('login_' . $username, 5, 300);
 
         $stmt = $pdo->prepare("SELECT * FROM users WHERE username = :username");
         $stmt->execute([':username' => $username]);
         $user = $stmt->fetch();
 
         if ($user && password_verify($password, $user['password'])) {
+            // Regenerate session ID on successful login (prevent session fixation)
+            regenerateSessionOnLogin();
+            
             $_SESSION['user_id'] = $user['id_user'];
             $_SESSION['username'] = $user['username'];
             $_SESSION['nama_lengkap'] = $user['nama_lengkap'];
             $_SESSION['role'] = $user['role'];
 
-            echo json_encode([
-                'status' => 'SUCCESS',
+            // Clear rate limit on successful login
+            unset($_SESSION['rate_limit']['login_' . $username]);
+
+            sendSuccessResponse([
                 'message' => 'Login berhasil!',
                 'user' => [
                     'id_user' => $user['id_user'],
                     'username' => $user['username'],
                     'nama_lengkap' => $user['nama_lengkap'],
                     'role' => $user['role']
-                ]
+                ],
+                'csrf_token' => generateCSRFToken()
             ]);
         } else {
-            echo json_encode([
-                'status' => 'ERROR',
-                'message' => 'Username atau password salah!'
-            ]);
+            // Generic error message to prevent user enumeration
+            sendErrorResponse('Username atau password salah!', 401);
         }
-        exit();
     }
 
     if ($action === 'logout') {
         session_unset();
         session_destroy();
-        echo json_encode([
-            'status' => 'SUCCESS',
-            'message' => 'Berhasil logout.'
-        ]);
-        exit();
+        sendSuccessResponse([], 'Berhasil logout.');
     }
 }
 
-echo json_encode([
-    'status' => 'ERROR',
-    'message' => 'Endpoint tidak valid.'
-]);
+sendErrorResponse('Endpoint tidak valid.', 404);

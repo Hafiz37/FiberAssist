@@ -1,0 +1,11 @@
+.env
+logs/*.log
+output/*
+.DS_Store
+*.swp
+*.swo
+*~
+.idea/
+.vscode/
+vendor/
+composer.lock

@@ -27,7 +27,8 @@ function sendWhatsAppTextMessage($to, $textMessage) {
     curl_setopt($ch, CURLOPT_POST, true);
     curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($payload, JSON_UNESCAPED_UNICODE));
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-    curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+    curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true); // SECURITY FIX: Enable SSL verification
+    curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2); // Verify SSL host
 
     $response = curl_exec($ch);
     $curlErr = curl_error($ch);
@@ -64,10 +65,10 @@ function logMessageToDatabase($waId, $messageBody, $httpCode, $response, $messag
         }
 
         $stmt = $pdo->prepare("
-            INSERT INTO message_logs (wa_id, message_id, message_body, status, error_code, error_title, error_message, http_code)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO message_logs (wa_id, message_id, direction, message_type, message_content, status, error_code, error_title, error_message)
+            VALUES (?, ?, 'OUTBOUND', 'text', ?, ?, ?, ?, ?)
         ");
-        $stmt->execute([$waId, $messageId, $messageBody, $status, $errorCode, $errorTitle, $errorMessage, $httpCode]);
+        $stmt->execute([$waId, $messageId, $messageBody, $status, $errorCode, $errorTitle, $errorMessage]);
     } catch (Exception $e) {
         error_log("Failed to log message: " . $e->getMessage());
     }
@@ -75,6 +76,11 @@ function logMessageToDatabase($waId, $messageBody, $httpCode, $response, $messag
 
 function handleWhatsAppError($errorCode, $waId, $errorDetails) {
     $logDir = __DIR__ . '/../../logs';
+    
+    // Create logs directory with secure permissions
+    if (!file_exists($logDir)) {
+        mkdir($logDir, 0755, true);
+    }
     
     switch ($errorCode) {
         case 130497:
@@ -91,7 +97,7 @@ function handleWhatsAppError($errorCode, $waId, $errorDetails) {
             $logMessage = "[ERROR {$errorCode}] {$errorDetails} - WA {$waId}\n";
     }
     
-    @file_put_contents($logDir . '/whatsapp_errors.log', date('[Y-m-d H:i:s] ') . $logMessage, FILE_APPEND);
+    file_put_contents($logDir . '/whatsapp_errors.log', date('[Y-m-d H:i:s] ') . $logMessage, FILE_APPEND);
     
     return $logMessage;
 }

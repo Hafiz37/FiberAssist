@@ -2,20 +2,13 @@
 /**
  * API Manajemen User (Khusus Administrator)
  */
-session_start();
-header('Content-Type: application/json');
 
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../includes/security.php';
 
-// Proteksi Akses: Harus Login dan Berperan ADMIN
-if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'ADMIN') {
-    http_response_code(403);
-    echo json_encode([
-        'status' => 'ERROR',
-        'message' => 'Akses ditolak. Fitur ini hanya untuk Administrator.'
-    ]);
-    exit();
-}
+initSecureSession();
+setSecurityHeaders();
+requireAuth(['ADMIN']);
 
 $method = $_SERVER['REQUEST_METHOD'];
 
@@ -24,17 +17,10 @@ if ($method === 'GET') {
         $stmt = $pdo->query("SELECT id_user, username, nama_lengkap, role, created_at FROM users ORDER BY id_user DESC");
         $users = $stmt->fetchAll();
 
-        echo json_encode([
-            'status' => 'SUCCESS',
-            'data' => $users
-        ]);
+        sendSuccessResponse(['data' => $users]);
     } catch (Exception $e) {
-        echo json_encode([
-            'status' => 'ERROR',
-            'message' => 'Gagal mengambil data user: ' . $e->getMessage()
-        ]);
+        sendErrorResponse('Gagal mengambil data user.', 500, $e->getMessage());
     }
-    exit();
 }
 
 if ($method === 'POST') {
@@ -45,12 +31,17 @@ if ($method === 'POST') {
     $nama_lengkap = trim($input['nama_lengkap'] ?? '');
     $role = strtoupper(trim($input['role'] ?? 'CS'));
 
+    // Validation
     if (empty($username) || empty($password) || empty($nama_lengkap)) {
-        echo json_encode([
-            'status' => 'ERROR',
-            'message' => 'Username, password, dan nama lengkap wajib diisi.'
-        ]);
-        exit();
+        sendErrorResponse('Username, password, dan nama lengkap wajib diisi.', 400);
+    }
+
+    if (!validateUsername($username)) {
+        sendErrorResponse('Username tidak valid. Gunakan 3-50 karakter alfanumerik.', 400);
+    }
+
+    if (!validatePassword($password)) {
+        sendErrorResponse('Password minimal 8 karakter dengan huruf dan angka.', 400);
     }
 
     if (!in_array($role, ['ADMIN', 'CS'])) {
@@ -62,11 +53,7 @@ if ($method === 'POST') {
         $stmtCheck = $pdo->prepare("SELECT COUNT(*) FROM users WHERE username = :username");
         $stmtCheck->execute([':username' => $username]);
         if ($stmtCheck->fetchColumn() > 0) {
-            echo json_encode([
-                'status' => 'ERROR',
-                'message' => 'Username "' . htmlspecialchars($username) . '" sudah digunakan.'
-            ]);
-            exit();
+            sendErrorResponse('Username sudah digunakan.', 409);
         }
 
         $hashPassword = password_hash($password, PASSWORD_BCRYPT);
@@ -74,21 +61,14 @@ if ($method === 'POST') {
         $stmtIns->execute([
             ':username' => $username,
             ':password' => $hashPassword,
-            ':nama_lengkap' => $nama_lengkap,
+            ':nama_lengkap' => sanitizeInput($nama_lengkap),
             ':role' => $role
         ]);
 
-        echo json_encode([
-            'status' => 'SUCCESS',
-            'message' => 'User baru berhasil ditambahkan!'
-        ]);
+        sendSuccessResponse([], 'User berhasil ditambahkan.');
     } catch (Exception $e) {
-        echo json_encode([
-            'status' => 'ERROR',
-            'message' => 'Gagal menambah user: ' . $e->getMessage()
-        ]);
+        sendErrorResponse('Gagal menambahkan user.', 500, $e->getMessage());
     }
-    exit();
 }
 
 if ($method === 'DELETE') {
@@ -96,39 +76,21 @@ if ($method === 'DELETE') {
     $id_user = intval($input['id_user'] ?? 0);
 
     if ($id_user <= 0) {
-        echo json_encode([
-            'status' => 'ERROR',
-            'message' => 'ID User tidak valid.'
-        ]);
-        exit();
+        sendErrorResponse('ID User tidak valid.', 400);
     }
 
     if ($id_user === intval($_SESSION['user_id'])) {
-        echo json_encode([
-            'status' => 'ERROR',
-            'message' => 'Anda tidak bisa menghapus akun Anda sendiri saat sedang aktif login.'
-        ]);
-        exit();
+        sendErrorResponse('Anda tidak bisa menghapus akun Anda sendiri saat sedang aktif login.', 400);
     }
 
     try {
         $stmtDel = $pdo->prepare("DELETE FROM users WHERE id_user = :id");
         $stmtDel->execute([':id' => $id_user]);
 
-        echo json_encode([
-            'status' => 'SUCCESS',
-            'message' => 'User berhasil dihapus.'
-        ]);
+        sendSuccessResponse([], 'User berhasil dihapus.');
     } catch (Exception $e) {
-        echo json_encode([
-            'status' => 'ERROR',
-            'message' => 'Gagal menghapus user: ' . $e->getMessage()
-        ]);
+        sendErrorResponse('Gagal menghapus user.', 500, $e->getMessage());
     }
-    exit();
 }
 
-echo json_encode([
-    'status' => 'ERROR',
-    'message' => 'Method tidak didukung.'
-]);
+sendErrorResponse('Method tidak didukung.', 405);

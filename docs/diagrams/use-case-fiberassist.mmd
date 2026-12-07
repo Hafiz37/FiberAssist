@@ -1,0 +1,59 @@
+flowchart LR
+    pelanggan["«actor»<br/>Pelanggan"]
+    wa["«external system»<br/>WhatsApp Cloud API"]
+    cs["«actor»<br/>Customer Service"]
+    admin["«actor»<br/>Admin"]
+
+    subgraph fiberassist["Sistem FiberAssist"]
+        direction TB
+
+        subgraph layanan["Layanan Pelanggan"]
+            UC01(["UC01 · Melakukan diagnosis gangguan<br/>Jawab gejala dan ulang sesi"])
+            UC10(["UC10 · Menyajikan hasil diagnosis dan solusi"])
+            UC02(["UC02 · Membuat tiket otomatis"])
+        end
+
+        subgraph operasional["Operasional · CS dan Admin"]
+            UC03(["UC03 · Mengakses akun dashboard<br/>Login dan logout"])
+            UC04(["UC04 · Memantau laporan dan statistik"])
+            UC05(["UC05 · Mengelola tiket gangguan<br/>Lihat, cari/filter, ubah status, hapus"])
+            UC06(["UC06 · Mengelola riwayat diagnosis<br/>Lihat, cari, hapus"])
+        end
+
+        subgraph administrasi["Administrasi · Khusus Admin"]
+            UC07(["UC07 · Mengelola akun pengguna"])
+            UC08(["UC08 · Mengelola basis pengetahuan<br/>Gejala, kerusakan, solusi, aturan"])
+            UC09(["UC09 · Mengatur integrasi WhatsApp"])
+        end
+    end
+
+    pelanggan --- UC01
+    wa --- UC01
+    UC01 -.->|"«include»"| UC10
+    UC02 -.->|"«extend»<br/>Butuh teknisi atau<br/>gangguan tidak teridentifikasi"| UC01
+
+    cs --- UC03
+    cs --- UC04
+    cs --- UC05
+    cs --- UC06
+
+    admin --- UC03
+    admin --- UC04
+    admin --- UC05
+    admin --- UC06
+    admin --- UC07
+    admin --- UC08
+    admin --- UC09
+
+    classDef actor fill:#eff6ff,stroke:#2563eb,stroke-width:2px,color:#172554;
+    classDef external fill:#f0fdf4,stroke:#16a34a,stroke-width:2px,color:#14532d;
+    classDef usecase fill:#ffffff,stroke:#475569,stroke-width:1px,color:#0f172a;
+
+    class pelanggan,cs,admin actor;
+    class wa external;
+    class UC01,UC02,UC03,UC04,UC05,UC06,UC07,UC08,UC09,UC10 usecase;
+
+    style fiberassist fill:#f8fafc,stroke:#0f172a,stroke-width:2px
+    style layanan fill:#f0f9ff,stroke:#bae6fd
+    style operasional fill:#f8fafc,stroke:#cbd5e1
+    style administrasi fill:#fffbeb,stroke:#fde68a

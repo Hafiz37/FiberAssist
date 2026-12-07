@@ -49,6 +49,7 @@ CREATE TABLE IF NOT EXISTS sesi_diagnosa (
     no_wa VARCHAR(20) NOT NULL,
     step INT DEFAULT 1,
     fakta_terkumpul JSON,
+    hasil_diagnosa TEXT,
     status ENUM('ACTIVE', 'COMPLETED') DEFAULT 'ACTIVE',
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 );
@@ -77,6 +78,27 @@ CREATE TABLE IF NOT EXISTS users (
     nama_lengkap VARCHAR(100) NOT NULL,
     role ENUM('ADMIN', 'CS') NOT NULL DEFAULT 'CS',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- ---------------------------------------------------------
+-- 7. STRUKTUR TABEL MESSAGE LOGS (WhatsApp API Tracking)
+-- ---------------------------------------------------------
+CREATE TABLE IF NOT EXISTS message_logs (
+    id_log INT AUTO_INCREMENT PRIMARY KEY,
+    message_id VARCHAR(255) UNIQUE,
+    wa_id VARCHAR(20) NOT NULL,
+    direction ENUM('INBOUND', 'OUTBOUND') NOT NULL,
+    message_type VARCHAR(50) DEFAULT 'text',
+    message_content TEXT,
+    status VARCHAR(50) DEFAULT 'pending',
+    error_code VARCHAR(50),
+    error_title VARCHAR(255),
+    error_message TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_wa_id (wa_id),
+    INDEX idx_message_id (message_id),
+    INDEX idx_created_at (created_at)
 );
 
 -- =========================================================

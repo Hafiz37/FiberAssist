@@ -4,11 +4,14 @@
  * Sistem Pakar Diagnosa Gangguan Internet via WhatsApp
  */
 
-$host = 'localhost';
-$dbname = 'db_sistem_pakar';
-$username = 'root';
-$password = 'Sembarang_37';
-$charset = 'utf8mb4';
+require_once __DIR__ . '/env.php';
+
+// Load from .env or fallback to default for backward compatibility
+$host = env('DB_HOST', 'localhost');
+$dbname = env('DB_NAME', 'db_sistem_pakar');
+$username = env('DB_USER', 'root');
+$password = env('DB_PASS', 'Sembarang_37'); // Fallback for backward compatibility
+$charset = env('DB_CHARSET', 'utf8mb4');
 
 $dsn = "mysql:host={$host};dbname={$dbname};charset={$charset}";
 
@@ -22,9 +25,16 @@ try {
     $pdo = new PDO($dsn, $username, $password, $options);
 } catch (PDOException $e) {
     header('Content-Type: application/json');
+    http_response_code(500);
+    
+    // Don't expose detailed error in production
+    $errorMessage = env('APP_DEBUG', 'false') === 'true' 
+        ? 'Koneksi database gagal: ' . $e->getMessage()
+        : 'Koneksi database gagal. Silakan hubungi administrator.';
+    
     echo json_encode([
         'status' => 'ERROR',
-        'message' => 'Koneksi database gagal: ' . $e->getMessage()
+        'message' => $errorMessage
     ]);
     exit();
 }

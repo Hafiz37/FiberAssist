@@ -4,20 +4,15 @@
  * Endpoint: GET/POST /api/webhook_wa.php
  */
 
-header('Access-Control-Allow-Origin: *');
-header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type, Authorization');
-
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-    http_response_code(200);
-    exit();
-}
-
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../config/env.php';
 require_once __DIR__ . '/../includes/ForwardChaining.php';
 require_once __DIR__ . '/../includes/whatsapp_helper.php';
 
-define('VERIFY_TOKEN', 'netfix_webhook_token_2026');
+// No CORS needed for webhook - Meta will call this directly
+header('Content-Type: application/json');
+
+$verifyToken = env('WA_WEBHOOK_VERIFY_TOKEN', 'netfix_webhook_token_2026');
 
 // ==========================================
 // 1. VERIFIKASI WEBHOOK META (HTTP GET)
@@ -27,7 +22,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     $token = $_GET['hub_verify_token'] ?? $_GET['hub.verify_token'] ?? null;
     $challenge = $_GET['hub_challenge'] ?? $_GET['hub.challenge'] ?? null;
 
-    if ($mode === 'subscribe' && $token === VERIFY_TOKEN) {
+    if ($mode === 'subscribe' && $token === $verifyToken) {
         http_response_code(200);
         echo $challenge;
         exit();
@@ -47,9 +42,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $logDir = __DIR__ . '/../../logs';
     if (!file_exists($logDir)) {
-        @mkdir($logDir, 0777, true);
+        mkdir($logDir, 0755, true); // SECURITY FIX: Use 0755 instead of 0777
     }
-    @file_put_contents($logDir . '/webhook_wa.log', date('[Y-m-d H:i:s] ') . $rawInput . PHP_EOL, FILE_APPEND);
+    file_put_contents($logDir . '/webhook_wa.log', date('[Y-m-d H:i:s] ') . $rawInput . PHP_EOL, FILE_APPEND);
 
     // ==========================================
     // HANDLE STATUS UPDATES (delivery, failed, etc)
@@ -82,13 +77,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ");
                 $stmt->execute([$errorCode, $errorTitle, $errorMessage, $messageId, $recipientId]);
             } catch (Exception $e) {
-                @file_put_contents($logDir . '/webhook_wa.log', date('[Y-m-d H:i:s] ') . "DB UPDATE ERROR: " . $e->getMessage() . PHP_EOL, FILE_APPEND);
+                file_put_contents($logDir . '/webhook_wa.log', date('[Y-m-d H:i:s] ') . "DB UPDATE ERROR: " . $e->getMessage() . PHP_EOL, FILE_APPEND);
             }
             
             // Log error khusus
             handleWhatsAppError($errorCode, $recipientId, $errorMessage);
             
-            @file_put_contents(
+            file_put_contents(
                 $logDir . '/webhook_wa.log',
                 date('[Y-m-d H:i:s] ') . "STATUS FAILED: MsgID={$messageId}, WA={$recipientId}, Error={$errorCode} - {$errorTitle}\n",
                 FILE_APPEND
@@ -136,14 +131,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 $sendResult = sendWhatsAppTextMessage($no_wa, $replyMessage);
 
-                @file_put_contents(
+                file_put_contents(
                     $logDir . '/webhook_wa.log',
                     date('[Y-m-d H:i:s] ') . "REPLY TO {$no_wa}: Status HTTP " . ($sendResult['http_code'] ?? 'ERR') . ", MsgID: " . ($sendResult['message_id'] ?? 'NULL') . PHP_EOL,
                     FILE_APPEND
                 );
 
             } catch (Exception $e) {
-                @file_put_contents($logDir . '/webhook_wa.log', date('[Y-m-d H:i:s] ') . "ERROR: " . $e->getMessage() . PHP_EOL, FILE_APPEND);
+                file_put_contents($logDir . '/webhook_wa.log', date('[Y-m-d H:i:s] ') . "ERROR: " . $e->getMessage() . PHP_EOL, FILE_APPEND);
             }
         }
     }
