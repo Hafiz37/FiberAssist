@@ -119,6 +119,12 @@ if ($method === 'POST') {
         $ticketNumber = $inputJSON['no_tiket'] ?? $_POST['no_tiket'] ?? null;
         $consent = $inputJSON['wa_consent'] ?? $_POST['wa_consent'] ?? null;
         $source = $inputJSON['source'] ?? $_POST['source'] ?? null;
+        $confirmed = $inputJSON['confirmed'] ?? $_POST['confirmed'] ?? false;
+        if ($source === null && $consent && $confirmed === true) {
+            $source = 'Konfirmasi petugas melalui dashboard';
+        } elseif ($source === null && in_array($consent, [false, 0, '0'], true)) {
+            $source = 'Dicabut oleh petugas melalui dashboard';
+        }
         if (!is_string($ticketNumber) || $ticketNumber === '' || !is_string($source)
             || !in_array($consent, [true, false, 0, 1, '0', '1'], true)) {
             http_response_code(400);

@@ -270,7 +270,7 @@
                     <label class="message-label" for="messageInternalNote">Catatan internal <span class="message-optional">opsional, tidak dikirim</span></label>
                     <textarea id="messageInternalNote" maxlength="2000" rows="2" placeholder="Catatan untuk tim internal"></textarea>
                 </div>
-                <div class="message-preview">
+                <div class="message-preview" id="messagePreviewBox">
                     <div class="message-preview-title"><i class="fa-solid fa-eye"></i> Pratinjau pesan WA</div>
                     <p id="messagePreviewText"></p>
                 </div>
@@ -284,6 +284,31 @@
     </div>
 
     <div id="dashboardNotice" class="dashboard-notice" role="status" aria-live="polite"></div>
+
+    <div class="modal-overlay" id="consentModal" role="dialog" aria-modal="true" aria-labelledby="consentModalTitle">
+        <div class="modal-card message-card">
+            <div class="modal-header">
+                <div>
+                    <span class="message-eyebrow"><i class="fa-brands fa-whatsapp"></i> IZIN WHATSAPP</span>
+                    <h2 id="consentModalTitle">Catat persetujuan pelanggan</h2>
+                </div>
+                <button type="button" class="modal-close" onclick="closeConsentModal()" aria-label="Tutup">&times;</button>
+            </div>
+            <form id="consentForm" onsubmit="submitTicketConsent(event)">
+                <p id="consentTicketNumber" class="message-ticket-line"></p>
+                <p id="consentExplanation" class="message-hint"></p>
+                <label class="consent-check" id="consentCheckRow">
+                    <input id="consentConfirmed" type="checkbox">
+                    <span>Saya sudah memastikan pelanggan setuju menerima pembaruan tiket melalui WhatsApp.</span>
+                </label>
+                <div id="consentFeedback" class="message-feedback" role="status" aria-live="polite"></div>
+                <div class="message-actions">
+                    <button type="button" class="message-cancel" onclick="closeConsentModal()">Batal</button>
+                    <button type="submit" id="consentSubmitButton" class="message-send">Simpan persetujuan</button>
+                </div>
+            </form>
+        </div>
+    </div>
 
     <!-- Modal Kelola User (Khusus Administrator) -->
     <div class="modal-overlay" id="userModal">
@@ -627,6 +652,6 @@
         </div>
     </div>
 
-    <script src="js/app.js?v=20261213-message-ui-1"></script>
+    <script src="js/app.js?v=20261213-message-ui-4"></script>
 </body>
 </html>

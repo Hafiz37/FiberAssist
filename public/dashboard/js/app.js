@@ -8,6 +8,7 @@ let detailTicketNumber = null;
 let ticketInterval = null;
 let messageDraft = null;
 let dashboardNoticeTimer = null;
+let consentDraft = null;
 
 // Cache data pakar
 let pakarGejalaList = [];
@@ -543,8 +544,7 @@ async function updateTicketStatus(no_tiket, newStatus) {
     if (ticket && ['IN_PROGRESS', 'RESOLVED'].includes(newStatus)
         && !(Number(ticket.wa_consent) === 1 && ticket.wa_consent_recorded_at && ticket.wa_consent_source)) {
         renderTable();
-        showDetailTiket(no_tiket);
-        showDashboardNotice('Status belum diubah. Catat persetujuan WA di Detail Tiket dahulu.', true);
+        openConsentModal(no_tiket, true, newStatus);
         return;
     }
     openMessageModal(no_tiket, newStatus, 'update');
@@ -572,14 +572,18 @@ function openMessageModal(noTiket, status, mode) {
     if (!ticket) return;
     messageDraft = { noTiket, status, mode };
     document.getElementById('messageForm').reset();
-    document.getElementById('messageModalTitle').textContent = mode === 'current' ? 'Kirim status saat ini' : 'Ubah status & kirim WA';
+    document.getElementById('messageModalTitle').textContent = mode === 'current' ? 'Kirim status saat ini'
+        : status === 'OPEN' ? 'Ubah status tiket' : 'Ubah status & kirim WA';
     document.getElementById('messageTicketNumber').textContent = '#' + noTiket;
-    document.getElementById('messageTicketStatus').textContent = status === 'RESOLVED' ? 'Selesai' : 'Sedang diproses';
+    document.getElementById('messageTicketStatus').textContent = status === 'RESOLVED' ? 'Selesai'
+        : status === 'IN_PROGRESS' ? 'Sedang diproses' : 'Open';
     document.getElementById('messageNoteRequired').textContent = mode === 'update' && status === 'RESOLVED' ? '• wajib diisi' : '• opsional';
     document.getElementById('messageInternalGroup').style.display = mode === 'update' ? 'block' : 'none';
     document.getElementById('messageSubmitButton').innerHTML = mode === 'current'
         ? '<i class="fa-solid fa-paper-plane"></i> Kirim status saat ini'
+        : status === 'OPEN' ? '<i class="fa-solid fa-floppy-disk"></i> Simpan status'
         : '<i class="fa-solid fa-paper-plane"></i> Simpan &amp; kirim WA';
+    document.getElementById('messagePreviewBox').style.display = status === 'OPEN' ? 'none' : 'block';
     document.getElementById('messageCustomerNote').value = mode === 'current' ? (ticket.catatan_customer || '') : '';
     document.getElementById('messageFormFeedback').style.display = 'none';
     document.getElementById('messageSubmitButton').disabled = false;
@@ -657,7 +661,6 @@ async function submitTicketMessage(event) {
 }
 
 async function resendTicketNotif(notifId, noTiket) {
-    if (!confirm(`Kirim ulang notifikasi WhatsApp untuk tiket #${noTiket}?`)) return;
     try {
         const response = await fetch('/FiberAssist/api/tiket.php', {
             method: 'POST',
@@ -666,41 +669,86 @@ async function resendTicketNotif(notifId, noTiket) {
         });
         const res = await response.json();
         if (res.status === 'SUCCESS') {
-            alert(res.message);
+            showDashboardNotice(res.message);
             loadData();
         } else {
-            alert('Gagal kirim ulang: ' + res.message);
+            showDashboardNotice('Gagal kirim ulang: ' + res.message, true);
         }
     } catch (err) {
         console.error('Resend notification error:', err);
+        showDashboardNotice('Koneksi terputus. Periksa status WA sebelum mencoba lagi.', true);
     }
 }
 
-async function updateTicketConsent(allowed) {
-    const ticketNumber = detailTicketNumber;
-    if (!ticketNumber) return;
-    const source = prompt(allowed
-        ? 'Catat sumber/bukti persetujuan customer (misalnya tanggal dan referensi percakapan). Isi hanya jika customer benar-benar setuju menerima pembaruan tiket melalui WhatsApp:'
-        : 'Catat sumber atau alasan pencabutan persetujuan:');
-    if (source === null) return;
-    if (!source.trim() || source.trim().length > 255) {
-        alert('Sumber/bukti wajib diisi, maksimal 255 karakter.');
+function openConsentModal(ticketNumber, allowed, pendingStatus = null) {
+    consentDraft = { ticketNumber, allowed, pendingStatus };
+    document.getElementById('consentForm').reset();
+    document.getElementById('consentModalTitle').textContent = allowed ? 'Catat persetujuan pelanggan' : 'Cabut persetujuan pelanggan';
+    document.getElementById('consentTicketNumber').textContent = '#' + ticketNumber;
+    document.getElementById('consentExplanation').textContent = allowed
+        ? 'Konfirmasi persetujuan pelanggan sekali saja. Setelah disimpan, Anda dapat langsung menulis pesan status.'
+        : 'Setelah dicabut, pembaruan status berikutnya tidak akan dikirim ke WhatsApp.';
+    document.getElementById('consentCheckRow').style.display = allowed ? 'flex' : 'none';
+    document.getElementById('consentConfirmed').checked = false;
+    document.getElementById('consentSubmitButton').textContent = allowed
+        ? (pendingStatus ? 'Simpan & lanjut tulis pesan' : 'Simpan persetujuan')
+        : 'Cabut persetujuan';
+    document.getElementById('consentSubmitButton').disabled = false;
+    document.getElementById('consentFeedback').style.display = 'none';
+    document.getElementById('detailModal').style.display = 'none';
+    document.getElementById('consentModal').style.display = 'flex';
+    if (allowed) document.getElementById('consentConfirmed').focus();
+}
+
+function closeConsentModal() {
+    document.getElementById('consentModal').style.display = 'none';
+    consentDraft = null;
+    renderTable();
+}
+
+function updateTicketConsent(allowed) {
+    if (detailTicketNumber) openConsentModal(detailTicketNumber, allowed);
+}
+
+async function submitTicketConsent(event) {
+    event.preventDefault();
+    if (!consentDraft) return;
+    const { ticketNumber, allowed, pendingStatus } = consentDraft;
+    if (allowed && !document.getElementById('consentConfirmed').checked) {
+        const feedback = document.getElementById('consentFeedback');
+        feedback.textContent = 'Centang konfirmasi hanya setelah pelanggan benar-benar menyetujui pembaruan WA.';
+        feedback.className = 'message-feedback error';
+        feedback.style.display = 'block';
         return;
     }
+    const button = document.getElementById('consentSubmitButton');
+    button.disabled = true;
     try {
         const response = await fetch('/FiberAssist/api/tiket.php', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
-            body: JSON.stringify({ action: 'set_consent', no_tiket: ticketNumber, wa_consent: allowed, source: source.trim() })
+            body: JSON.stringify({ action: 'set_consent', no_tiket: ticketNumber, wa_consent: allowed, confirmed: allowed })
         });
         const data = await response.json();
-        alert(data.message || 'Permintaan selesai.');
         if (data.status === 'SUCCESS') {
             await loadTickets();
-            showDetailTiket(ticketNumber);
+            closeConsentModal();
+            showDashboardNotice(data.message || 'Persetujuan tersimpan.');
+            if (allowed && pendingStatus) openMessageModal(ticketNumber, pendingStatus, 'update');
+            else showDetailTiket(ticketNumber);
+        } else {
+            const feedback = document.getElementById('consentFeedback');
+            feedback.textContent = data.message || 'Gagal menyimpan persetujuan.';
+            feedback.className = 'message-feedback error';
+            feedback.style.display = 'block';
+            button.disabled = false;
         }
     } catch (error) {
-        alert('Gagal menyimpan persetujuan. Silakan periksa koneksi.');
+        const feedback = document.getElementById('consentFeedback');
+        feedback.textContent = 'Koneksi terputus. Periksa persetujuan tiket sebelum mencoba lagi.';
+        feedback.className = 'message-feedback error';
+        feedback.style.display = 'block';
+        button.disabled = false;
     }
 }
 
@@ -723,7 +771,7 @@ function showDetailTiket(no_tiket) {
         ? 'Persetujuan aktif: perubahan status berikutnya akan dikirim melalui WhatsApp.'
         : 'Persetujuan belum tercatat atau sudah dicabut. Perubahan status tidak mengirim WhatsApp.';
     document.getElementById('modalConsentSource').innerText = consentActive
-        ? 'Sumber persetujuan: ' + t.wa_consent_source
+        ? 'Tercatat pada ' + t.wa_consent_recorded_at
         : '';
     document.getElementById('modalSendCurrentStatus').style.display = consentActive
         && ['IN_PROGRESS', 'RESOLVED'].includes(t.status_tiket)

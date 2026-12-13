@@ -69,6 +69,9 @@ try {
     check(api(['action'=>'set_consent','no_tiket'=>'TEST-1','wa_consent'=>true,'source'=>''])['code']===400, 'consent requires evidence/source');
     check(api(['action'=>'set_consent','no_tiket'=>'TEST-1','wa_consent'=>true,'source'=>'Simulated customer permission'])['code']===200, 'operator can record consent with evidence');
     check((int)$pdo->query('SELECT changed_by_user_id FROM tiket_consent_history LIMIT 1')->fetchColumn()===1, 'consent audit records operator');
+    check(api(['action'=>'set_consent','no_tiket'=>'TEST-1','wa_consent'=>false])['code']===200, 'operator can revoke without a note');
+    check(api(['action'=>'set_consent','no_tiket'=>'TEST-1','wa_consent'=>true,'confirmed'=>true])['code']===200, 'checked consent can be recorded without a note');
+    check((int)$pdo->query("SELECT wa_consent FROM tiket_gangguan WHERE no_tiket='TEST-1'")->fetchColumn()===1, 'checked consent is active');
     $result = api($body); $first = $result['body']['notif_id'] ?? null;
     check($result['code'] === 200 && $first, 'authenticated status change queues a message');
     check($pdo->query('SELECT changed_by_username FROM tiket_status_history LIMIT 1')->fetchColumn() === 'regression', 'history records authenticated operator');

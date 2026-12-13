@@ -37,12 +37,14 @@ vm.runInContext(fs.readFileSync(require('node:path').join(__dirname, '../public/
     assert.equal(requests.at(-1).options.headers['X-CSRF-Token'], 'session-token');
     assert.ok(element('messageFormFeedback').textContent.includes('Nomor tidak valid'));
     const requestCount = requests.length;
-    let openedTicket = null;
-    context.showDetailTiket = value => { openedTicket = value; };
     vm.runInContext("allTickets = [{no_tiket:'TEST-1',wa_consent:0}]; renderTable = () => {};", context);
     await context.updateTicketStatus('TEST-1','IN_PROGRESS');
     assert.equal(requests.length, requestCount);
-    assert.equal(openedTicket, 'TEST-1');
+    assert.equal(element('consentModal').style.display, 'flex');
+    assert.equal(element('consentTicketNumber').textContent, '#TEST-1');
+    await context.submitTicketConsent({preventDefault(){}});
+    assert.equal(requests.length, requestCount);
+    assert.ok(element('consentFeedback').textContent.includes('Centang konfirmasi'));
     assert.ok(context.renderNotifBadge({wa_consent:0}).includes('Izin belum tercatat'));
     console.log('PASS dashboard: parsing, escaped errors, notification states, CSRF header, skipped-notification feedback');
 })().catch(error => { console.error(error); process.exitCode = 1; });
