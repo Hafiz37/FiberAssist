@@ -316,8 +316,8 @@ class ForwardChainingEngine
         if ($no_tiket) {
             $msg .= "🎫 *TIKET GANGGUAN DIKIRIMKAN KE TEKNISI*\n";
             $msg .= "• *No. Tiket:* #" . $no_tiket . "\n";
-            $msg .= "• *Status:* TIKET DIPROSES TEKNISI LAPANGAN\n\n";
-            $msg .= "Tim teknisi kami telah menerima hasil diagnosa ini dan akan segera memverifikasi jaringan menuju rumah Anda.";
+            $msg .= "• *Status:* OPEN — MENUNGGU PENANGANAN\n\n";
+            $msg .= "Komplain Anda telah tercatat dan menunggu penanganan tim kami. Kami akan mengabarkan saat status berubah.";
         } else {
             $msg .= "✅ *PENANGANAN MANDIRI*\nAnda dapat mengikuti petunjuk solusi di atas tanpa perlu menunggu kedatangan teknisi.";
         }

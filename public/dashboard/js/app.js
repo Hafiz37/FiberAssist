@@ -3,7 +3,11 @@ let allLaporan = [];
 let currentFilter = 'ALL';
 let currentMainTab = 'tiket';
 let currentUser = null;
+let csrfToken = null;
+let detailTicketNumber = null;
 let ticketInterval = null;
+let messageDraft = null;
+let dashboardNoticeTimer = null;
 
 // Cache data pakar
 let pakarGejalaList = [];
@@ -25,6 +29,7 @@ async function checkSession() {
     try {
         const response = await fetch('/FiberAssist/api/auth.php?action=check');
         const data = await response.json();
+        csrfToken = data.csrf_token || null;
 
         if (data.status === 'SUCCESS' && data.authenticated) {
             currentUser = data.user;
@@ -100,6 +105,7 @@ async function handleLogin(event) {
 
         if (res.status === 'SUCCESS') {
             currentUser = res.user;
+            csrfToken = res.csrf_token || null;
             document.getElementById('loginForm').reset();
             showDashboardView();
         } else {
@@ -378,7 +384,8 @@ function renderTicketTable() {
             <td>${t.nama_kerusakan}</td>
             <td>${new Date(t.created_at).toLocaleString('id-ID')}</td>
             <td>
-                <span class="badge badge-${t.status_tiket}">${t.status_tiket.replace('_', ' ')}</span>
+                <div><span class="badge badge-${t.status_tiket}">${t.status_tiket.replace('_', ' ')}</span></div>
+                <div style="margin-top: 4px; font-size: 0.78rem;">${renderNotifBadge(t)}</div>
             </td>
             <td style="white-space: nowrap;">
                 <button class="btn-detail" onclick="showDetailTiket('${t.no_tiket}')">
@@ -395,6 +402,32 @@ function renderTicketTable() {
             </td>
         </tr>
     `).join('');
+}
+
+function renderNotifBadge(t) {
+    if (!t.notif_status) {
+        return '<span style="color: var(--text-muted);">WA: ' + (Number(t.wa_consent) === 1 && t.wa_consent_recorded_at && t.wa_consent_source ? 'Belum ada notifikasi' : 'Izin belum tercatat') + '</span>';
+    }
+    const labels = {
+        PENDING: { text: 'Menunggu', color: '#d97706' },
+        PROCESSING: { text: 'Sedang dikirim', color: '#d97706' },
+        UNKNOWN: { text: 'Perlu pemeriksaan', color: '#d97706' },
+        SENT: { text: 'Dikirim', color: '#2563eb' },
+        DELIVERED: { text: 'Tersampaikan', color: '#059669' },
+        READ: { text: 'Dibaca', color: '#047857' },
+        FAILED: { text: 'Gagal', color: '#dc2626' },
+        CANCELLED: { text: 'Dibatalkan', color: '#6b7280' }
+    };
+    const info = labels[t.notif_status] || { text: t.notif_status, color: '#6b7280' };
+    let html = `<span style="color: ${info.color}; font-weight: 600;">WA: ${escapeHtml(info.text)}</span>`;
+    if (t.notif_status === 'FAILED' || t.notif_status === 'UNKNOWN') {
+        const reason = t.notif_error_reason ? escapeHtml(String(t.notif_error_reason)) : 'Pengiriman gagal';
+        if (t.notif_status === 'FAILED') html += ` <button class="btn-detail" style="padding: 2px 6px; font-size: 0.72rem; margin-left: 4px;" title="${reason}" onclick="resendTicketNotif(${t.notif_id}, '${t.no_tiket}')">Kirim Ulang</button>`;
+        if (t.notif_error_reason) {
+            html += `<div style="color: #dc2626; font-size: 0.72rem; max-width: 220px; white-space: normal;">${escapeHtml(t.notif_error_reason)}</div>`;
+        }
+    }
+    return html;
 }
 
 function renderLaporanTable() {
@@ -479,7 +512,7 @@ async function deleteTicket(no_tiket) {
     try {
         const response = await fetch('/FiberAssist/api/tiket.php', {
             method: 'DELETE',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
             body: JSON.stringify({ no_tiket })
         });
         const res = await response.json();
@@ -506,28 +539,196 @@ function filterSearch() {
 }
 
 async function updateTicketStatus(no_tiket, newStatus) {
+    const ticket = allTickets.find(t => t.no_tiket === no_tiket);
+    if (ticket && ['IN_PROGRESS', 'RESOLVED'].includes(newStatus)
+        && !(Number(ticket.wa_consent) === 1 && ticket.wa_consent_recorded_at && ticket.wa_consent_source)) {
+        renderTable();
+        showDetailTiket(no_tiket);
+        showDashboardNotice('Status belum diubah. Catat persetujuan WA di Detail Tiket dahulu.', true);
+        return;
+    }
+    openMessageModal(no_tiket, newStatus, 'update');
+}
+
+function showDashboardNotice(message, error = false) {
+    const notice = document.getElementById('dashboardNotice');
+    notice.textContent = message;
+    notice.className = 'dashboard-notice' + (error ? ' error' : '');
+    notice.style.display = 'block';
+    clearTimeout(dashboardNoticeTimer);
+    dashboardNoticeTimer = setTimeout(() => { notice.style.display = 'none'; }, 6000);
+}
+
+function buildStatusPreview(noTiket, status, note) {
+    let body = status === 'RESOLVED'
+        ? `Halo, penanganan komplain Anda dengan nomor tiket ${noTiket} telah SELESAI. Silakan periksa kembali koneksi internet Anda. Jika masih mengalami kendala, balas pesan ini dengan menyertakan nomor tiket tersebut.`
+        : `Halo, komplain Anda dengan nomor tiket ${noTiket} sedang DIPROSES oleh tim kami. Kami akan mengabarkan kembali setelah penanganan selesai. Terima kasih.`;
+    if (note.trim()) body += '\n\nCatatan penanganan: ' + note.trim();
+    return body;
+}
+
+function openMessageModal(noTiket, status, mode) {
+    const ticket = allTickets.find(t => t.no_tiket === noTiket);
+    if (!ticket) return;
+    messageDraft = { noTiket, status, mode };
+    document.getElementById('messageForm').reset();
+    document.getElementById('messageModalTitle').textContent = mode === 'current' ? 'Kirim status saat ini' : 'Ubah status & kirim WA';
+    document.getElementById('messageTicketNumber').textContent = '#' + noTiket;
+    document.getElementById('messageTicketStatus').textContent = status === 'RESOLVED' ? 'Selesai' : 'Sedang diproses';
+    document.getElementById('messageNoteRequired').textContent = mode === 'update' && status === 'RESOLVED' ? '• wajib diisi' : '• opsional';
+    document.getElementById('messageInternalGroup').style.display = mode === 'update' ? 'block' : 'none';
+    document.getElementById('messageSubmitButton').innerHTML = mode === 'current'
+        ? '<i class="fa-solid fa-paper-plane"></i> Kirim status saat ini'
+        : '<i class="fa-solid fa-paper-plane"></i> Simpan &amp; kirim WA';
+    document.getElementById('messageCustomerNote').value = mode === 'current' ? (ticket.catatan_customer || '') : '';
+    document.getElementById('messageFormFeedback').style.display = 'none';
+    document.getElementById('messageSubmitButton').disabled = false;
+    document.getElementById('messageSubmitButton').type = 'submit';
+    document.getElementById('messageSubmitButton').onclick = null;
+    document.getElementById('messageCustomerNote').oninput = updateMessagePreview;
+    updateMessagePreview();
+    document.getElementById('messageModal').style.display = 'flex';
+    document.getElementById('messageCustomerNote').focus();
+}
+
+function updateMessagePreview() {
+    if (!messageDraft) return;
+    document.getElementById('messagePreviewText').textContent = buildStatusPreview(
+        messageDraft.noTiket, messageDraft.status, document.getElementById('messageCustomerNote').value);
+}
+
+function closeMessageModal() {
+    document.getElementById('messageModal').style.display = 'none';
+    messageDraft = null;
+    renderTable();
+}
+
+function messageFeedback(message, error = false) {
+    const feedback = document.getElementById('messageFormFeedback');
+    feedback.textContent = message;
+    feedback.className = 'message-feedback ' + (error ? 'error' : 'success');
+    feedback.style.display = 'block';
+}
+
+async function submitTicketMessage(event) {
+    event.preventDefault();
+    if (!messageDraft) return;
+    const { noTiket, status, mode } = messageDraft;
+    const note = document.getElementById('messageCustomerNote').value.trim();
+    if (mode === 'update' && status === 'RESOLVED' && !note) {
+        messageFeedback('Catatan hasil penanganan untuk pelanggan wajib diisi.', true);
+        document.getElementById('messageCustomerNote').focus();
+        return;
+    }
+    const button = document.getElementById('messageSubmitButton');
+    button.disabled = true;
+    messageFeedback('Menyimpan dan menghubungi WhatsApp…');
     try {
         const response = await fetch('/FiberAssist/api/tiket.php', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ no_tiket: no_tiket, status_tiket: newStatus })
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+            body: JSON.stringify(mode === 'current'
+                ? { action: 'send_current_status', no_tiket: noTiket, catatan_customer: note }
+                : { no_tiket: noTiket, status_tiket: status, catatan_customer: note || null,
+                    catatan_internal: document.getElementById('messageInternalNote').value.trim() || null })
         });
         const res = await response.json();
-
         if (res.status === 'SUCCESS') {
-            loadData();
+            let resultText = 'Status tersimpan.';
+            if (res.notif_skipped_reason) resultText += ' WA tidak dikirim: ' + res.notif_skipped_reason;
+            else if (res.notif_status === 'SENT') resultText += ' Meta menerima pesan untuk dikirim.';
+            else if (['DELIVERED', 'READ'].includes(res.notif_status)) resultText += ' Pesan sudah sampai ke pelanggan.';
+            else if (['FAILED', 'UNKNOWN'].includes(res.notif_status)) resultText += ' Pengiriman WA bermasalah: ' + (res.notif_error_reason || res.notif_status);
+            else if (['PENDING', 'PROCESSING'].includes(res.notif_status)) resultText += ' Pengiriman WA sedang diproses.';
+            messageFeedback(resultText, Boolean(res.notif_skipped_reason || ['FAILED', 'UNKNOWN'].includes(res.notif_status)));
+            await loadTickets();
+            button.textContent = 'Selesai';
+            button.type = 'button';
+            button.onclick = closeMessageModal;
         } else {
-            alert('Gagal update status: ' + res.message);
+            messageFeedback(res.message || 'Gagal menyimpan status.', true);
+            button.disabled = false;
         }
     } catch (err) {
         console.error('Update status error:', err);
+        messageFeedback('Koneksi terputus. Periksa status tiket sebelum mencoba lagi.', true);
+        button.disabled = false;
     }
+}
+
+async function resendTicketNotif(notifId, noTiket) {
+    if (!confirm(`Kirim ulang notifikasi WhatsApp untuk tiket #${noTiket}?`)) return;
+    try {
+        const response = await fetch('/FiberAssist/api/tiket.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+            body: JSON.stringify({ action: 'resend', notif_id: notifId, no_tiket: noTiket })
+        });
+        const res = await response.json();
+        if (res.status === 'SUCCESS') {
+            alert(res.message);
+            loadData();
+        } else {
+            alert('Gagal kirim ulang: ' + res.message);
+        }
+    } catch (err) {
+        console.error('Resend notification error:', err);
+    }
+}
+
+async function updateTicketConsent(allowed) {
+    const ticketNumber = detailTicketNumber;
+    if (!ticketNumber) return;
+    const source = prompt(allowed
+        ? 'Catat sumber/bukti persetujuan customer (misalnya tanggal dan referensi percakapan). Isi hanya jika customer benar-benar setuju menerima pembaruan tiket melalui WhatsApp:'
+        : 'Catat sumber atau alasan pencabutan persetujuan:');
+    if (source === null) return;
+    if (!source.trim() || source.trim().length > 255) {
+        alert('Sumber/bukti wajib diisi, maksimal 255 karakter.');
+        return;
+    }
+    try {
+        const response = await fetch('/FiberAssist/api/tiket.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+            body: JSON.stringify({ action: 'set_consent', no_tiket: ticketNumber, wa_consent: allowed, source: source.trim() })
+        });
+        const data = await response.json();
+        alert(data.message || 'Permintaan selesai.');
+        if (data.status === 'SUCCESS') {
+            await loadTickets();
+            showDetailTiket(ticketNumber);
+        }
+    } catch (error) {
+        alert('Gagal menyimpan persetujuan. Silakan periksa koneksi.');
+    }
+}
+
+async function sendCurrentTicketStatus() {
+    const ticketNumber = detailTicketNumber;
+    const ticket = allTickets.find(t => t.no_tiket === ticketNumber);
+    if (!ticket) return;
+    closeModal();
+    openMessageModal(ticketNumber, ticket.status_tiket, 'current');
 }
 
 function showDetailTiket(no_tiket) {
     const t = allTickets.find(ticket => ticket.no_tiket === no_tiket);
     if (!t) return;
 
+    detailTicketNumber = no_tiket;
+    const consentActive = Number(t.wa_consent) === 1 && t.wa_consent_recorded_at && t.wa_consent_source;
+    document.getElementById('modalConsentRow').style.display = 'block';
+    document.getElementById('modalConsentStatus').innerText = consentActive
+        ? 'Persetujuan aktif: perubahan status berikutnya akan dikirim melalui WhatsApp.'
+        : 'Persetujuan belum tercatat atau sudah dicabut. Perubahan status tidak mengirim WhatsApp.';
+    document.getElementById('modalConsentSource').innerText = consentActive
+        ? 'Sumber persetujuan: ' + t.wa_consent_source
+        : '';
+    document.getElementById('modalSendCurrentStatus').style.display = consentActive
+        && ['IN_PROGRESS', 'RESOLVED'].includes(t.status_tiket)
+        && !['PENDING', 'PROCESSING', 'SENT', 'DELIVERED', 'READ', 'UNKNOWN'].includes(t.notif_status)
+        ? 'inline-block' : 'none';
     document.getElementById('modalTitle').innerText = `Detail Tiket #${t.no_tiket}`;
     document.getElementById('modalNoWA').innerText = t.no_wa;
     document.getElementById('modalNoTiketRow').style.display = 'block';
@@ -541,6 +742,8 @@ function showDetailTiket(no_tiket) {
 }
 
 function showDetailLaporan(id_sesi) {
+    detailTicketNumber = null;
+    document.getElementById('modalConsentRow').style.display = 'none';
     const l = allLaporan.find(lap => lap.id_sesi === id_sesi);
     if (!l) return;
 

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>NetFix Bot - Otomasi Diagnosa Gangguan Internet</title>
-    <link rel="stylesheet" href="css/style.css?v=1792301521">
+    <link rel="stylesheet" href="css/style.css?v=20261213-message-ui-1">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -21,6 +21,7 @@
                     <img src="../logo/logo2.jpeg" alt="NetFix Bot Logo">
                 </div>
                 <h2>NetFix Bot Portal</h2>
+                <p><strong>Versi notifikasi WhatsApp</strong></p>
                 <p>Otomasi Diagnosa Gangguan Internet via WhatsApp</p>
             </div>
             
@@ -54,6 +55,7 @@
                 </div>
                 <div>
                     <h1>NetFix Bot - CS Monitoring Dashboard</h1>
+                    <p><strong>Versi notifikasi WhatsApp</strong> — status pengiriman terlihat pada tabel tiket.</p>
                     <p>Otomasi Diagnosa Gangguan Jaringan Fiber Optik Berbasis Sistem Pakar & WhatsApp Bot</p>
                 </div>
             </div>
@@ -218,6 +220,14 @@
                     <label>No. WhatsApp Pelanggan</label>
                     <p id="modalNoWA">-</p>
                 </div>
+                <div class="detail-row" id="modalConsentRow" style="display:none;">
+                    <label>Notifikasi WhatsApp</label>
+                    <p id="modalConsentStatus">Belum tercatat</p>
+                    <p id="modalConsentSource" style="font-size:0.85rem;"></p>
+                    <button type="button" class="btn-detail" onclick="updateTicketConsent(true)">Catat persetujuan</button>
+                    <button type="button" class="btn-danger-sm" onclick="updateTicketConsent(false)">Cabut persetujuan</button>
+                    <button type="button" class="btn-detail" id="modalSendCurrentStatus" onclick="sendCurrentTicketStatus()" style="display:none;">Kirim status saat ini ke WA</button>
+                </div>
                 <div class="detail-row" id="modalNoTiketRow" style="display:none;">
                     <label>No. Tiket</label>
                     <p id="modalNoTiket">-</p>
@@ -241,6 +251,39 @@
             </div>
         </div>
     </div>
+
+    <div class="modal-overlay" id="messageModal" role="dialog" aria-modal="true" aria-labelledby="messageModalTitle">
+        <div class="modal-card message-card">
+            <div class="modal-header">
+                <div>
+                    <span class="message-eyebrow"><i class="fa-brands fa-whatsapp"></i> NOTIFIKASI PELANGGAN</span>
+                    <h2 id="messageModalTitle">Tulis pembaruan tiket</h2>
+                </div>
+                <button type="button" class="modal-close" onclick="closeMessageModal()" aria-label="Tutup">&times;</button>
+            </div>
+            <form id="messageForm" onsubmit="submitTicketMessage(event)">
+                <div class="message-ticket-line"><span id="messageTicketNumber"></span><span id="messageTicketStatus"></span></div>
+                <label class="message-label" for="messageCustomerNote">Catatan untuk pelanggan <span id="messageNoteRequired"></span></label>
+                <textarea id="messageCustomerNote" maxlength="2000" rows="4" placeholder="Contoh: Kabel sudah diperbaiki dan koneksi kembali normal."></textarea>
+                <p class="message-hint">Catatan ini masuk ke pesan WA bila jendela layanan 24 jam masih aktif. Di luar itu, WhatsApp memakai template yang disetujui Meta.</p>
+                <div id="messageInternalGroup">
+                    <label class="message-label" for="messageInternalNote">Catatan internal <span class="message-optional">opsional, tidak dikirim</span></label>
+                    <textarea id="messageInternalNote" maxlength="2000" rows="2" placeholder="Catatan untuk tim internal"></textarea>
+                </div>
+                <div class="message-preview">
+                    <div class="message-preview-title"><i class="fa-solid fa-eye"></i> Pratinjau pesan WA</div>
+                    <p id="messagePreviewText"></p>
+                </div>
+                <div id="messageFormFeedback" class="message-feedback" role="status" aria-live="polite"></div>
+                <div class="message-actions">
+                    <button type="button" class="message-cancel" onclick="closeMessageModal()">Batal</button>
+                    <button type="submit" id="messageSubmitButton" class="message-send"><i class="fa-solid fa-paper-plane"></i> Simpan &amp; kirim WA</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="dashboardNotice" class="dashboard-notice" role="status" aria-live="polite"></div>
 
     <!-- Modal Kelola User (Khusus Administrator) -->
     <div class="modal-overlay" id="userModal">
@@ -584,6 +627,6 @@
         </div>
     </div>
 
-    <script src="js/app.js?v=1792301521"></script>
+    <script src="js/app.js?v=20261213-message-ui-1"></script>
 </body>
 </html>

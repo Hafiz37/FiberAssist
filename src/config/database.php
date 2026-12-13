@@ -10,7 +10,7 @@ require_once __DIR__ . '/env.php';
 $host = env('DB_HOST', 'localhost');
 $dbname = env('DB_NAME', 'db_sistem_pakar');
 $username = env('DB_USER', 'root');
-$password = env('DB_PASS', 'Sembarang_37'); // Fallback for backward compatibility
+$password = env('DB_PASS', '');
 $charset = env('DB_CHARSET', 'utf8mb4');
 
 $dsn = "mysql:host={$host};dbname={$dbname};charset={$charset}";
@@ -32,6 +32,11 @@ try {
         ? 'Koneksi database gagal: ' . $e->getMessage()
         : 'Koneksi database gagal. Silakan hubungi administrator.';
     
+    if (PHP_SAPI === 'cli') {
+        fwrite(STDERR, $errorMessage . PHP_EOL);
+        exit(1);
+    }
+
     echo json_encode([
         'status' => 'ERROR',
         'message' => $errorMessage

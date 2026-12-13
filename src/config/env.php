@@ -28,7 +28,7 @@ function loadEnv($filePath) {
             }
             
             // Set as environment variable and $_ENV
-            if (!array_key_exists($key, $_ENV)) {
+            if (!array_key_exists($key, $_ENV) && getenv($key) === false) {
                 putenv("$key=$value");
                 $_ENV[$key] = $value;
                 $_SERVER[$key] = $value;

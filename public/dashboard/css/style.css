@@ -554,6 +554,30 @@ select.status-select:focus {
     cursor: pointer;
 }
 
+.message-card { max-width: 640px; }
+.message-eyebrow { color: #4ade80; font-size: .72rem; font-weight: 800; letter-spacing: .12em; }
+.message-ticket-line { display: flex; justify-content: space-between; gap: 1rem; padding: .85rem 1rem; margin-bottom: 1.2rem; border: 1px solid var(--border-color); border-radius: 12px; background: #101a2e; font-size: .86rem; font-weight: 700; }
+.message-ticket-line span:last-child { color: #4ade80; }
+.message-label { display: block; margin: 1rem 0 .45rem; font-size: .86rem; font-weight: 700; }
+.message-optional, .message-hint { color: var(--text-muted); font-size: .76rem; font-weight: 400; }
+.message-card textarea { width: 100%; box-sizing: border-box; resize: vertical; padding: .85rem 1rem; border: 1px solid var(--border-color); border-radius: 12px; background: #0f172a; color: var(--text-main); font: inherit; line-height: 1.5; }
+.message-card textarea:focus { outline: 2px solid #22c55e; border-color: #22c55e; }
+.message-hint { line-height: 1.5; margin-top: .4rem; }
+.message-preview { margin-top: 1.2rem; padding: 1rem; border: 1px solid rgba(34,197,94,.3); border-radius: 14px; background: rgba(34,197,94,.08); }
+.message-preview-title { color: #4ade80; font-size: .78rem; font-weight: 800; margin-bottom: .7rem; }
+.message-preview p { white-space: pre-wrap; line-height: 1.55; font-size: .85rem; }
+.message-feedback { display: none; margin-top: 1rem; padding: .75rem 1rem; border-radius: 10px; font-size: .85rem; line-height: 1.5; }
+.message-feedback.success { display: block; color: #86efac; background: rgba(34,197,94,.12); }
+.message-feedback.error { display: block; color: #fca5a5; background: rgba(239,68,68,.13); }
+.message-actions { display: flex; justify-content: flex-end; gap: .7rem; margin-top: 1.4rem; }
+.message-actions button { border: 0; border-radius: 10px; padding: .8rem 1.1rem; font: inherit; font-size: .85rem; font-weight: 700; cursor: pointer; }
+.message-cancel { background: #2a3550; color: #e2e8f0; }
+.message-send { background: #16a34a; color: white; }
+.message-send:hover { background: #15803d; }
+.message-send:disabled { opacity: .55; cursor: wait; }
+.dashboard-notice { display: none; position: fixed; right: 1.25rem; bottom: 1.25rem; z-index: 1200; max-width: min(420px, calc(100vw - 2.5rem)); padding: 1rem 1.2rem; border-radius: 12px; background: #163b2c; border: 1px solid #22c55e; color: #dcfce7; box-shadow: 0 12px 35px rgba(0,0,0,.35); line-height: 1.45; }
+.dashboard-notice.error { background: #472326; border-color: #ef4444; color: #fee2e2; }
+
 .detail-row {
     margin-bottom: 1rem;
 }

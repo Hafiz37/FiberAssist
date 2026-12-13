@@ -12,7 +12,11 @@ function initSecureSession() {
     if (session_status() === PHP_SESSION_NONE) {
         // Set secure session parameters
         ini_set('session.cookie_httponly', 1);
-        ini_set('session.cookie_secure', 1); // Enable if using HTTPS
+        // Local PHP server uses HTTP on loopback; Apache keeps secure cookies.
+        $localHttp = PHP_SAPI === 'cli-server'
+            && in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true)
+            && empty($_SERVER['HTTPS']);
+        ini_set('session.cookie_secure', $localHttp ? 0 : 1);
         ini_set('session.use_strict_mode', 1);
         ini_set('session.cookie_samesite', 'Strict');
         
@@ -60,7 +64,7 @@ function validateCSRFToken($token) {
     if (!isset($_SESSION['csrf_token'])) {
         return false;
     }
-    return hash_equals($_SESSION['csrf_token'], $token);
+    return is_string($token) && hash_equals($_SESSION['csrf_token'], $token);
 }
 
 function requireCSRFToken() {
@@ -82,6 +86,7 @@ function requireCSRFToken() {
 // ==========================================
 
 function requireAuth($allowedRoles = ['ADMIN', 'CS']) {
+    initSecureSession();
     if (!isset($_SESSION['user_id'])) {
         http_response_code(401);
         header('Content-Type: application/json');
@@ -92,7 +97,7 @@ function requireAuth($allowedRoles = ['ADMIN', 'CS']) {
         exit();
     }
     
-    if (!in_array($_SESSION['role'], $allowedRoles)) {
+    if (!in_array($_SESSION['role'] ?? null, $allowedRoles, true)) {
         http_response_code(403);
         header('Content-Type: application/json');
         echo json_encode([
@@ -101,6 +106,11 @@ function requireAuth($allowedRoles = ['ADMIN', 'CS']) {
         ]);
         exit();
     }
+    return [
+        'user_id' => $_SESSION['user_id'],
+        'username' => $_SESSION['username'] ?? '',
+        'role' => $_SESSION['role']
+    ];
 }
 
 // ==========================================

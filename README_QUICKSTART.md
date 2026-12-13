@@ -1,3 +1,9 @@
+## Jalankan lokal tanpa sudo
+
+Dari folder FiberAssist, jalankan `./run-local.sh`, lalu buka alamat dashboard yang ditampilkan (default http://localhost:8080/FiberAssist/dashboard/). Dashboard dan worker retry berjalan bersama. Gunakan `./run-local.sh status` untuk memeriksa dan `./run-local.sh stop` untuk berhenti. Setelah perangkat restart, jalankan launcher kembali.
+
+Panduan notifikasi: [docs/notification-operations.md](docs/notification-operations.md).
+
 # 🚀 FiberAssist - WhatsApp Bot Quick Start Guide
 
 ## 📋 Cara Menjalankan Bot
