@@ -5,9 +5,9 @@ $config = require __DIR__ . '/../src/config/whatsapp.php';
 $options = getopt('', ['callback:']);
 $callback = $options['callback'] ?? '';
 $parts = parse_url($callback);
-if (($parts['scheme'] ?? '') !== 'https' || !preg_match('/^[a-z0-9-]+\.loca\.lt$/D', $parts['host'] ?? '')
-    || ($parts['path'] ?? '') !== '/FiberAssist/api/webhook_wa.php' || isset($parts['query']) || isset($parts['user']) || isset($parts['port'])) {
-    fwrite(STDERR, "Supply the active HTTPS localtunnel webhook URL with --callback.\n"); exit(1);
+if (($parts['scheme'] ?? '') !== 'https' || !preg_match('/^[a-z0-9-]+\.(?:loca\.lt|trycloudflare\.com)$/D', $parts['host'] ?? '')
+    || ($parts['path'] ?? '') !== '/FiberAssist/api/webhook_wa.php' || isset($parts['query']) || isset($parts['user']) || isset($parts['port']) || isset($parts['fragment'])) {
+    fwrite(STDERR, "Supply the active HTTPS Localtunnel or Cloudflare webhook URL with --callback.\n"); exit(1);
 }
 if (!env('WA_WEBHOOK_VERIFY_TOKEN')) { fwrite(STDERR,"Webhook Verify Token is missing.\n"); exit(1); }
 function subscriptionRequest(array $config, ?array $payload = null): array {

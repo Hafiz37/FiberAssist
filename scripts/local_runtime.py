@@ -66,6 +66,14 @@ def status():
     print('Worker: aktif, pemeriksaan antrean setiap 5 detik.')
     if state.get('webhook_port'):
         print('Listener webhook lokal: port ' + str(state['webhook_port']))
+    if state.get('tunnel_provider') == 'cloudflare':
+        try:
+            tunnel_state = json.loads((RUNTIME / 'cloudflare.json').read_text())
+            print('Registrasi webhook Meta: ' + tunnel_state['status'])
+            if tunnel_state.get('callback'):
+                print('Webhook: ' + tunnel_state['callback'])
+        except (OSError, ValueError, KeyError):
+            print('Tunnel Cloudflare sedang dimulai; periksa logs/local-tunnel.log.')
     if state.get('worker_exit') not in (None, 0):
         print('Worker terakhir mengalami error; periksa logs/local-worker.log.')
     return 0
@@ -174,14 +182,25 @@ def supervise(port):
             tunnel_config = RUNTIME / 'whatsapp-tunnel.json'
             tunnel_command = None
             if tunnel_config.exists():
-                subdomain = json.loads(tunnel_config.read_text())['subdomain']
-                if not re.fullmatch(r'[a-z0-9-]+', subdomain):
-                    raise RuntimeError('Subdomain tunnel lokal tidak valid.')
-                tunnel_command = [shutil.which('npx') or 'npx', '--no-install', 'localtunnel',
-                    '--port', str(port + 1), '--local-host', '127.0.0.1', '--subdomain', subdomain]
+                config = json.loads(tunnel_config.read_text())
+                provider = config.get('provider', 'localtunnel')
+                if provider == 'cloudflare':
+                    if not shutil.which('cloudflared'):
+                        raise RuntimeError('cloudflared belum tersedia.')
+                    tunnel_command = [sys.executable, str(ROOT / 'scripts/cloudflare_webhook.py'),
+                        '--port', str(port + 1)]
+                elif provider == 'localtunnel':
+                    subdomain = config['subdomain']
+                    if not re.fullmatch(r'[a-z0-9-]+', subdomain):
+                        raise RuntimeError('Subdomain tunnel lokal tidak valid.')
+                    tunnel_command = [shutil.which('npx') or 'npx', '--no-install', 'localtunnel',
+                        '--port', str(port + 1), '--local-host', '127.0.0.1', '--subdomain', subdomain]
+                    state['tunnel_subdomain'] = subdomain
+                else:
+                    raise RuntimeError('Provider tunnel tidak dikenal.')
                 tunnel = subprocess.Popen(tunnel_command, cwd=ROOT, env=environment,
                     stdin=subprocess.DEVNULL, stdout=tunnel_log, stderr=tunnel_log, start_new_session=True)
-                state['tunnel_subdomain'] = subdomain
+                state['tunnel_provider'] = provider
             tunnel_retry_at = 0.0
             for _ in range(50):
                 if server.poll() is not None or webhook_server.poll() is not None or not running:
