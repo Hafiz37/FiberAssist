@@ -2,6 +2,14 @@
 
 **Rancang Bangun Otomasi Diagnosa Gangguan Jaringan Fiber Optik Berbasis Sistem Pakar dan WhatsApp Bot**
 
+## 📸 Screenshots
+
+### Dashboard Login
+![Dashboard Login](screenshots/dashboard-login.png)
+
+### WhatsApp Chat Simulator
+![Chat Simulator](screenshots/chat-simulator.png)
+
 ## 🚀 Teknologi
 
 - **Forward Chaining Expert System**
